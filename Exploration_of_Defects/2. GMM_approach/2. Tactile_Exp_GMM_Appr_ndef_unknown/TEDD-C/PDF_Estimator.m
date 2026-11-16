@@ -3,85 +3,71 @@ function [Phi_hat_x_next, Estim_sol] = PDF_Estimator(X_e, V, Par_PDF)
 Omega = Par_PDF.Omega;
 dx_1 = Par_PDF.dx_1;
 dx_2 = Par_PDF.dx_2;
-% K = Par_PDF.K;
 D_max = Par_PDF.D_max;
 thres_meas = Par_PDF.thres_meas;
 iteration = Par_PDF.iteration;
 
 % Feedbacks
 Prev_Data = Par_PDF.Prev_Data;
-% Prev_Priors = Par_PDF.Prev_Priors;
-% Prev_Mu = Par_PDF.Prev_Mu;
-% Prev_Sigma = Par_PDF.Prev_Sigma;
-% Prev_Sigma_a = Par_PDF.Prev_Sigma_a;
 Prev_Mu_found = Par_PDF.Prev_Mu_found;
 Prev_Sigma_found = Par_PDF.Prev_Sigma_found;
 Prev_numComponents = Par_PDF.Prev_numComponents;
-% explorationIter = Par_PDF.explorationIter;
 Prev_Phi_hat_x = Par_PDF.Prev_Phi_hat_x;
 
 % Parameters
-% MinVariation = Par_PDF.MinVariation;
 MinAxisLengths = Par_PDF.MinAxisLengths;
-DataEscFact = Par_PDF.DataEscFact;
 MaxVarCons = Par_PDF.MaxVarCons;
 D_KL_bar_u = Par_PDF.D_KL_bar_u;
 eps = Par_PDF.eps;
-% Threshold about total variation for finding a defect
+% Threshold for finding a defect
 Thres_PostVariation = Par_PDF.Thres_Variation;
+% Limit to consider one single cluster
 OneClustDistLimit = Par_PDF.OneClustDistLimit;
 flag_ExplorationStage = Par_PDF.flag_ExplorationStage;
 
 % Remove initial element 
-% (which was stablished outside only to define dimensions)
+% (which was established outside only to define dimensions)
 Prev_Mu_found(1,:) = []; 
 Prev_Sigma_found(:,:,1) = [];
 
-%% %%%%%%%%%%%%%%%% Preprocesing data %%%%%%%%%%%%%%%%%%%%%%%%%
-% Locate values above threshold
-idx_V = V > thres_meas; 
-Preprocessed_V = V;
-% Scale measurements above and below the threshold
-Preprocessed_V(idx_V) = V(idx_V)*DataEscFact; 
-Preprocessed_V(~idx_V) = V(~idx_V)*0;
+%% %%%%%%%%%%%%%%%% Preprocessing data %%%%%%%%%%%%%%%%%%%%%%%%%
+% Locate sensor measurements above threshold
+idx_V = V > thres_meas;
 
-Data_current = [X_e(idx_V,:), Preprocessed_V(idx_V)];
+% Current iteration data (Position, Measurement)
+Data_current = [X_e(idx_V,:), V(idx_V)];
 
-% adding the previous data (if any)
+% Set of all historical data
 Data = [Prev_Data; 
         Data_current];
 
-%(comment for no removing case):
 % Removing data related to already found defects 
 if ~isempty(Prev_Mu_found)        
     % If some defect has been found
-    % Remove data points that are inside the already found defects
-    idx_remData = IsDataInEllipse(Data(:,1:2), Prev_Mu_found, Prev_Sigma_found);
+    % Remove data points inside the estimated ellipses
+    idx_remData = IsDataInEllipse(Data(:,1:2), Prev_Mu_found,...
+                                  Prev_Sigma_found);
     Data(idx_remData,:) = [];
+
+    % If there are found defects and yet no more useful information along
+    % the trajectory, then conclude there is nothing more the found and
+    % terminate
     if isempty(Data)
         Phi_hat_x_next = zeros(height(Omega), 1);
         
         Estim_sol.GMModel = [];
         Estim_sol.Data = Data;
-        Estim_sol.Preprocessed_V = Preprocessed_V;
-        Estim_sol.Data_Xe_hist_V = [];
         Estim_sol.Priors = [];
         Estim_sol.Mu = [];
         Estim_sol.Sigma = [];
         Estim_sol.Sigma_a = [];
-        % Estim_sol.clust_eval = [];
         Estim_sol.numComponents = Prev_numComponents;
         Estim_sol.D_KL = [];
         Estim_sol.Priors_found = [];
         Estim_sol.Mu_found = Prev_Mu_found;
         Estim_sol.Sigma_found = Prev_Sigma_found;
-        % Estim_sol.Delta_Mu = Delta_Mu;
-        % Estim_sol.Delta_SumDist = Delta_SumDist;
-        % Estim_sol.PriorSigma_SumDist = PriorSigma_SumDist;
         Estim_sol.PostSigma_SumDist = [];
         Estim_sol.MinVariation = [];
-        % Estim_sol.cond_DeltaMu = cond_DeltaMu;
-        % Estim_sol.cond_DeltaVariation = cond_DeltaVariation;
         Estim_sol.cond_PostVariation = [];
         Estim_sol.flag_readjust = [];
         Estim_sol.flag_done = true;
@@ -92,12 +78,6 @@ if ~isempty(Prev_Mu_found)
     end
 end
 
-% V Conversion to int
-% V_int = round(Data(:,3));    
-% Repeat elements on spatial domain (trajectory points)
-% Data_Xe_hist_V = repelem(Data(:,1:2), V_int, 1); 
-Data_Xe_hist_V = Data(:,1:2); 
-
 %% Check for No Data Case
 % If there is no data above the threshold, return the same distribution for
 % double check and terminate the execution of this function
@@ -106,26 +86,19 @@ if isempty(Data_current)
     Phi_hat_x_next = Prev_Phi_hat_x;
     flag_NoData = 1;
     % Output structure
+    Estim_sol.GMModel = [];
     Estim_sol.Data = Data;
-    Estim_sol.Preprocessed_V = Preprocessed_V;
-    Estim_sol.Data_Xe_hist_V = Data_Xe_hist_V;
     Estim_sol.Priors = [];
     Estim_sol.Mu = [];
     Estim_sol.Sigma = [];
     Estim_sol.Sigma_a = [];
-    % Estim_sol.clust_eval = [];
     Estim_sol.numComponents = 0;
     Estim_sol.D_KL = [];
     Estim_sol.Priors_found = [];
     Estim_sol.Mu_found = [];
     Estim_sol.Sigma_found = [];
-    % Estim_sol.Delta_Mu = Delta_Mu;
-    % Estim_sol.Delta_SumDist = Delta_SumDist;
-    % Estim_sol.PriorSigma_SumDist = PriorSigma_SumDist;
     Estim_sol.PostSigma_SumDist = [];
     Estim_sol.MinVariation = [];
-    % Estim_sol.cond_DeltaMu = cond_DeltaMu;
-    % Estim_sol.cond_DeltaVariation = cond_DeltaVariation;
     Estim_sol.cond_PostVariation = [];
     Estim_sol.flag_readjust = [];
     Estim_sol.flag_done = [];
@@ -144,81 +117,69 @@ end
 % limit, then we are sure there is only one cluster (defect).
 % *flag_OneCluster is used to avoid the computation of more than one
 % clusters logic below
+
 flag_OneCluster = false;
-if ~flag_OneCluster
-    cHull = convhull(Data_current(:,1:2));
-    cHull(end) = [];
-    d_max = max(pdist(Data_current(cHull,1:2)));
-    if d_max <= OneClustDistLimit
-        % One cluster
-        % clust_eval = [];
-        numComponents = 1;
-        Model = GMM_EM_weighted(Data(:,1:2), Data(:,3), numComponents,...
-                       "Max_iter", 500, "Min_var", 1e-10);
-        flag_OneCluster = true;
-    end
+
+
+cHull = convhull(Data_current(:,1:2));
+cHull(end) = [];
+d_max = max(pdist(Data_current(cHull,1:2)));
+if d_max <= OneClustDistLimit
+    % One cluster
+    numComponents = 1;
+    Model = GMM_EM_weighted(Data(:,1:2), Data(:,3), numComponents,...
+                   "Max_iter", 500, "Min_var", 1e-10);
+    flag_OneCluster = true;
 end
 
-% %%%%%%%%%%%%% Logic for more than one clusters %%%%%%%%%%%%%%%%%%%%%%%%%%
+% %%%%%%%%%%%%% Logic for more than one cluster %%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if ~flag_OneCluster
     if flag_ExplorationStage
         % EXPLORATION PHASE
-        % Define the number of gaussian components to estimate evaluating the
-        % clusters under some distance-based criteria 
-        % (DaviesBouldin, silhouette)
+        % Define the number of gaussian components to estimate evaluating 
+        % the clusters under the distance-based Silhouette criteria 
 
-        % clust_eval = evalclusters(Data_Xe_hist_V,"kmeans","silhouette",...
-        %                           KList=2:D_max);
-        % numComponents = clust_eval.OptimalK;
         numComponents = EvaluateClusters(Data(:,1:2), Data(:,3), D_max);
         
-        % Define the model with the optimal number of components
-        Model = GMM_EM_weighted(Data(:,1:2), Data(:,3), numComponents,...
-                           "Max_iter", 500, "Min_var", 1e-10);
     else
         % EXPLOITATION PHASE
-        % Use the Optimal number of components from the last iteration in the
-        % exploration phase minus the number of defects already found (if any)
-        % clust_eval = [];
-        % (FOR NO REMOVE Testing):
-        % numComponents = Prev_numComponents;
+        % Use the Optimal number of components from the last iteration in 
+        % the exploration phase minus the number of defects already found 
+        % (if any)
+
         numComponents = Prev_numComponents - size(Prev_Mu_found, 1);
+
+        % Terminate if there are more defects found than the estimated
+        % number of components (false positives)
         if numComponents <= 0
-        Phi_hat_x_next = zeros(height(Omega), 1);
-        
-        Estim_sol.GMModel = [];
-        Estim_sol.Data = Data;
-        Estim_sol.Preprocessed_V = Preprocessed_V;
-        Estim_sol.Data_Xe_hist_V = [];
-        Estim_sol.Priors = [];
-        Estim_sol.Mu = [];
-        Estim_sol.Sigma = [];
-        Estim_sol.Sigma_a = [];
-        % Estim_sol.clust_eval = [];
-        Estim_sol.numComponents = numComponents;
-        Estim_sol.D_KL = [];
-        Estim_sol.Priors_found = [];
-        Estim_sol.Mu_found = Prev_Mu_found;
-        Estim_sol.Sigma_found = Prev_Sigma_found;
-        % Estim_sol.Delta_Mu = Delta_Mu;
-        % Estim_sol.Delta_SumDist = Delta_SumDist;
-        % Estim_sol.PriorSigma_SumDist = PriorSigma_SumDist;
-        Estim_sol.PostSigma_SumDist = [];
-        Estim_sol.MinVariation = [];
-        % Estim_sol.cond_DeltaMu = cond_DeltaMu;
-        % Estim_sol.cond_DeltaVariation = cond_DeltaVariation;
-        Estim_sol.cond_PostVariation = [];
-        Estim_sol.flag_readjust = [];
-        Estim_sol.flag_done = true;
-        Estim_sol.flag_NoData = true;
-        Estim_sol.flag_OneCluster = [];
-        Estim_sol.flag_ExplorationStage = [];
-        return;
+            Phi_hat_x_next = zeros(height(Omega), 1);
+            
+            Estim_sol.GMModel = [];
+            Estim_sol.Data = Data;
+            Estim_sol.Priors = [];
+            Estim_sol.Mu = [];
+            Estim_sol.Sigma = [];
+            Estim_sol.Sigma_a = [];
+            Estim_sol.numComponents = numComponents;
+            Estim_sol.D_KL = [];
+            Estim_sol.Priors_found = [];
+            Estim_sol.Mu_found = Prev_Mu_found;
+            Estim_sol.Sigma_found = Prev_Sigma_found;
+            Estim_sol.PostSigma_SumDist = [];
+            Estim_sol.MinVariation = [];
+            Estim_sol.cond_PostVariation = [];
+            Estim_sol.flag_readjust = [];
+            Estim_sol.flag_done = true;
+            Estim_sol.flag_NoData = true;
+            Estim_sol.flag_OneCluster = [];
+            Estim_sol.flag_ExplorationStage = [];
+            return;
         end
-        Model = GMM_EM_weighted(Data(:,1:2), Data(:,3), numComponents,...
-                           "Max_iter", 500, "Min_var", 1e-10);
     end
+    % Define the model
+    Model = GMM_EM_weighted(Data(:,1:2), Data(:,3), numComponents,...
+                            "Max_iter", 500, "Min_var", 1e-10);
 end
 
 % Extracting model parameters
@@ -226,31 +187,23 @@ Mu = Model.Mu;
 Sigma = Model.Sigma;
 Priors = Model.Priors;
 
-%% Kullback–Leibler divergence (Relative entropy)
-% Calculate KL Divergence from Q (Prior) to P (Posterior)
-% Q = Prev_Phi_hat_x;
-% P = pdf(gmdistribution(Mu, Sigma, Priors), Omega);
-% idx_P_Q = (Q ~= 0) & (P ~= 0);
-% D_KL = sum( P(idx_P_Q) .* log(P(idx_P_Q) ./ Q(idx_P_Q)) )*dx_1*dx_2;
-
+%% Kullback–Leibler divergence
+% Calculate KL Divergence from Q (Prior) to P (Posterior) PDFs
 Q = Prev_Phi_hat_x + 1e-10;
 P = pdf(gmdistribution(Mu, Sigma, Priors), Omega) + 1e-10;
+% Riemann integral approximation
 D_KL = sum( P .* log(P ./ Q) )*dx_1*dx_2;
 
-%% Compute MinVariation constraint as a function of KL divergence
-
-% L_1 = Omega(end,1) - Omega(1,1);
-% L_2 = Omega(end,1) - Omega(1,1);
+%% Compute Constraint as a function of KL divergence
 
 Variation_thres_eps = Thres_PostVariation - eps;
 
-if iteration == 1
+% Define the constraint upper bound based on the first KL measure
+if (iteration == 1) || (iteration == 2 && NoDataIterCounter == 1)
     D_KL_bar_u = D_KL;
 end
 
-% Compute Variation Constraint depending on D_KL if we are on Exploration
-% Stage
-
+% Check for Exploration Stage to compute the constraint
 if flag_ExplorationStage
     MinVariation = D_KL*MaxVarCons/D_KL_bar_u;
     if MinVariation <= Variation_thres_eps
@@ -270,51 +223,40 @@ end
 
 %% Minimum variance and Minimum axis lengths constraints
 
-% Definition of minimum lenght sum of ellipse axis --> "MinVariation"
-% Definition of minimum axis lengths --> "MinAxisLengths"
-
-% Update Sigma to Sigma_a to match the minimum constraints if needed
+% NOT IN THIS VERSION
+% Definition of minimum length sum of ellipse axis --> "MinVariation"
+% Definition of minimum axis lengths --> "MinAxisLengths" (Not used)
+%
+% Update Sigma to Sigma_a to match the minimum constraint
 % [Sigma_a, flag_readjust] = ReadjustConstrainedSigma(Sigma,...
 %                                                     MinVariation,...
 %                                                     MinAxisLengths);
+
+% For this version we don't apply the KL-divergence-based constraint
 Sigma_a = Sigma;
 flag_readjust = false;
 
 
 %% Metrics
 
-% PriorSigma_SumDist = zeros(numComponents, 1);
+% Compute posterior Sigma axis lengths sum
 PostSigma_SumDist = zeros(numComponents, 1);
 for i = 1:numComponents
-    % stdev_prev = sqrtm(Prev_Sigma_a(:,:,i));
-    % r_elips_Prev = eig(3*stdev_prev);
-    
-    % Total variation for previous Sigma
-    % PriorSigma_SumDist(i) = sum(r_elips_Prev); 
 
     stdev_post = sqrtm(Sigma_a(:,:,i));
     r_elips_post = eig(3*stdev_post);
 
-    % Total variation for posterior Sigma
     PostSigma_SumDist(i) = sum(r_elips_post); 
 end
 
-% Change distance between Previous Mu and Posterior Mu 
-
-% Delta_SumDist = abs(PriorSigma_SumDist - PostSigma_SumDist);
-% Delta_Mu = sqrt(sum((Mu - Prev_Mu).^2, 2));
-
 %% Finding defects and defining the next PDF
 
-% Thres_DeltaMu = 0.001; % 1 mm
-% Thres_DeltaVariation = 0.001; %1 mm
-
-% cond_DeltaMu = (Delta_Mu <= Thres_DeltaMu);
-% cond_DeltaVariation = (Delta_SumDist <= Thres_DeltaVariation);
+% Condition to "find" a defect
 cond_PostVariation = (PostSigma_SumDist <= Thres_PostVariation);
 
-Cond = cond_PostVariation; % | cond_DeltaMu | cond_DeltaSumDist  ;
+Cond = cond_PostVariation;
 
+% Found defects struct
 Def_found.Mu = [];
 Def_found.Sigma = [];
 Def_found.Priors = [];
@@ -327,7 +269,6 @@ if any(Cond)
     Def_found.Mu = Mu(idx_def,:);
     Def_found.Sigma = Sigma_a(:,:,idx_def);
     Def_found.Priors = Priors(idx_def);
-    %(comment for no removing case)
     % Removing defect parameters from GMM solution 
     Mu(idx_def,:) = [];
     Sigma(:,:,idx_def) = [];
@@ -336,20 +277,13 @@ if any(Cond)
 end
 
 % Check if we've done
-flag_done = isempty(Mu); %(comment for no removing case)
-
-%(UNcomment for no removing case)
-% flag_done = false;
-% if numComponents == height(Def_found.Mu)
-%     flag_done = true;
-% end
+flag_done = isempty(Mu);
 
 % If we've done, export a zero PDF 
 if flag_done
     Phi_hat_x_next = zeros(height(Omega), 1);
     Estim_sol.GMModel = [];
-else % IF we've not done, compute and export next GMM
-    % Next PDF
+else % If we've not done, compute and export next GMM
     GMModel = gmdistribution(Mu, Sigma_a, Priors); 
     Phi_hat_x_next = pdf(GMModel, Omega);
     % Export
@@ -358,25 +292,17 @@ end
 
 %% Output structure
 Estim_sol.Data = Data;
-Estim_sol.Preprocessed_V = Preprocessed_V;
-Estim_sol.Data_Xe_hist_V = Data_Xe_hist_V;
 Estim_sol.Priors = Priors;
 Estim_sol.Mu = Mu;
 Estim_sol.Sigma = Sigma;
 Estim_sol.Sigma_a = Sigma_a;
-% Estim_sol.clust_eval = clust_eval;
 Estim_sol.numComponents = numComponents;
 Estim_sol.D_KL = D_KL;
 Estim_sol.Priors_found = Def_found.Priors;
 Estim_sol.Mu_found = Def_found.Mu;
 Estim_sol.Sigma_found = Def_found.Sigma;
-% Estim_sol.Delta_Mu = Delta_Mu;
-% Estim_sol.Delta_SumDist = Delta_SumDist;
-% Estim_sol.PriorSigma_SumDist = PriorSigma_SumDist;
 Estim_sol.PostSigma_SumDist = PostSigma_SumDist;
 Estim_sol.MinVariation = MinVariation;
-% Estim_sol.cond_DeltaMu = cond_DeltaMu;
-% Estim_sol.cond_DeltaVariation = cond_DeltaVariation;
 Estim_sol.cond_PostVariation = cond_PostVariation;
 Estim_sol.flag_readjust = flag_readjust;
 Estim_sol.flag_done = flag_done;

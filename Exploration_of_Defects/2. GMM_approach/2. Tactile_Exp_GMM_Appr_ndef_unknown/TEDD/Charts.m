@@ -45,7 +45,7 @@ for r = 1:n_iter
 end
 
 
-%% Pre-Procesing for charts
+%% Pre-processing for charts
 
 t_total = zeros(n_iter*(length(t)-1) + 1, 1);
 X_e_total = zeros(n_iter*(length(t)-1) + 1, 2);
@@ -78,7 +78,7 @@ end
 
 %% Definitions
 
-% Ellipses parametrization
+% Ellipses parameterization
 nbDrawingSeg = 100;
 tmp_vec = linspace(-pi, pi, nbDrawingSeg)';
 Elipse_Phi = zeros(height(tmp_vec), 2, n_def); 
@@ -140,10 +140,10 @@ Variation_thres_eps = Par_PDF.Thres_Variation - 0.001;
 
 MaxVarCons = Par_PDF.MaxVarCons;
 
-func = D_KL_tmp*nu_p*MaxVarCons/D_KL_bar_u;
+func = D_KL_tmp*MaxVarCons/D_KL_bar_u;
 
 func(func <= Variation_thres_eps) = Variation_thres_eps;
-func(func >= nu_p*MaxVarCons) = nu_p*MaxVarCons;
+func(func >= MaxVarCons) = MaxVarCons;
 
 %% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%% CHARTS xd %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -261,7 +261,7 @@ filas = ceil((n_iter)/columnas);
 for i = 1:n_iter
     fig22h = figure(22);
     subplot(filas, columnas, i)
-    hist3(Estim_sol(i).Data_Xe_hist_V,'CDataMode','auto', ...
+    hist3(Estim_sol(i).Data(:,1:2),'CDataMode','auto', ...
         'FaceColor','interp',...
         "EdgeColor","none",'Nbins',[length(x_1)-1, length(x_2)-1])
     xlim([L_1_l, L_1_u])
@@ -339,11 +339,11 @@ set(findall(fig25h, "-property", "FontSize"), "FontSize", 20)
 fig26h = figure(26);
 plot(D_KL_tmp, func, "LineWidth", 2)
 yline(Par_PDF.Thres_Variation, "-", ...
-    "Variation threshold for finding a defect",...
+    "Threshold for finding a defect",...
     "LineWidth", 2)
 xline(D_KL_bar_u, "-r", "$\bar{D}_{KL}$ = " + D_KL_bar_u, ...
      "LineWidth", 2, "LabelVerticalAlignment","middle")
-title("Minimum variation constraint as a function of $KL$ divergence")
+title("Constraint as a function of $KL$ divergence")
 xlabel("Information [nat]")
 ylabel("Distance [m]")
 xtickformat('%.1f')

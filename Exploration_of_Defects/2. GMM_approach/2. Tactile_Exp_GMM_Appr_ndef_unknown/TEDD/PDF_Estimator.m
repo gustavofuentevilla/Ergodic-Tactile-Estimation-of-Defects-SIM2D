@@ -31,6 +31,7 @@ Prev_Mu_found(1,:) = [];
 Prev_Sigma_found(:,:,1) = [];
 
 %% %%%%%%%%%%%%%%%% Preprocessing data %%%%%%%%%%%%%%%%%%%%%%%%%
+
 % Locate sensor measurements above threshold
 idx_V = V > thres_meas;
 
@@ -45,8 +46,37 @@ Data = [Prev_Data;
 if ~isempty(Prev_Mu_found)        
     % If some defect has been found
     % Remove data points inside the estimated ellipses
-    idx_remData = IsDataInEllipse(Data(:,1:2), Prev_Mu_found, Prev_Sigma_found);
+    idx_remData = IsDataInEllipse(Data(:,1:2), Prev_Mu_found,...
+                                  Prev_Sigma_found);
     Data(idx_remData,:) = [];
+
+    % If there are found defects and yet no more useful information along
+    % the trajectory, then conclude there is nothing more the found and
+    % terminate
+    if isempty(Data)
+        Phi_hat_x_next = zeros(height(Omega), 1);
+
+        Estim_sol.GMModel = [];
+        Estim_sol.Data = Data;
+        Estim_sol.Priors = [];
+        Estim_sol.Mu = [];
+        Estim_sol.Sigma = [];
+        Estim_sol.Sigma_a = [];
+        Estim_sol.numComponents = Prev_numComponents;
+        Estim_sol.D_KL = [];
+        Estim_sol.Priors_found = [];
+        Estim_sol.Mu_found = Prev_Mu_found;
+        Estim_sol.Sigma_found = Prev_Sigma_found;
+        Estim_sol.PostSigma_SumDist = [];
+        Estim_sol.MinVariation = [];
+        Estim_sol.cond_PostVariation = [];
+        Estim_sol.flag_readjust = [];
+        Estim_sol.flag_done = true;
+        Estim_sol.flag_NoData = true;
+        Estim_sol.flag_OneCluster = [];
+        Estim_sol.flag_ExplorationStage = [];
+        return;
+    end
 end
 
 %% Check for No Data Case
@@ -57,6 +87,7 @@ if isempty(Data_current)
     Phi_hat_x_next = Prev_Phi_hat_x;
     flag_NoData = 1;
     % Output structure
+    Estim_sol.GMModel = [];
     Estim_sol.Data = Data;
     Estim_sol.Priors = [];
     Estim_sol.Mu = [];
@@ -120,6 +151,33 @@ if ~flag_OneCluster
 
         numComponents = Prev_numComponents - size(Prev_Mu_found, 1);
 
+        % Terminate if there are more defects found than the estimated
+        % number of components (false positives)
+        if numComponents <= 0
+            Phi_hat_x_next = zeros(height(Omega), 1);
+
+            Estim_sol.GMModel = [];
+            Estim_sol.Data = Data;
+            Estim_sol.Priors = [];
+            Estim_sol.Mu = [];
+            Estim_sol.Sigma = [];
+            Estim_sol.Sigma_a = [];
+            Estim_sol.numComponents = numComponents;
+            Estim_sol.D_KL = [];
+            Estim_sol.Priors_found = [];
+            Estim_sol.Mu_found = Prev_Mu_found;
+            Estim_sol.Sigma_found = Prev_Sigma_found;
+            Estim_sol.PostSigma_SumDist = [];
+            Estim_sol.MinVariation = [];
+            Estim_sol.cond_PostVariation = [];
+            Estim_sol.flag_readjust = [];
+            Estim_sol.flag_done = true;
+            Estim_sol.flag_NoData = true;
+            Estim_sol.flag_OneCluster = [];
+            Estim_sol.flag_ExplorationStage = [];
+            return;
+        end
+
     end
     % Define the model
     Model = GMM_EM_weighted(Data(:,1:2), Data(:,3), numComponents,...
@@ -143,7 +201,7 @@ D_KL = sum( P .* log(P ./ Q) )*dx_1*dx_2;
 Variation_thres_eps = Thres_PostVariation - eps;
 
 % Define the constraint upper bound based on the first KL measure
-if iteration == 1
+if (iteration == 1) || (iteration == 2 && NoDataIterCounter == 1)
     D_KL_bar_u = D_KL;
 end
 
@@ -215,13 +273,13 @@ if any(Cond)
 end
 
 % Check if we've done
-flag_done = isempty(Mu); %(comment for no removing case)
+flag_done = isempty(Mu);
 
 % If we've done, export a zero PDF 
 if flag_done
     Phi_hat_x_next = zeros(height(Omega), 1);
     Estim_sol.GMModel = [];
-else % IF we've not done, compute and export next GMM
+else % If we've not done, compute and export next GMM
     GMModel = gmdistribution(Mu, Sigma_a, Priors); 
     Phi_hat_x_next = pdf(GMModel, Omega);
     % Export

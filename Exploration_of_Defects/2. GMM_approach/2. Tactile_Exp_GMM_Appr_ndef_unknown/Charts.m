@@ -157,10 +157,10 @@ Variation_thres_eps = Par_PDF.Thres_Variation - 0.001;
 MaxVarCons = Par_PDF.MaxVarCons;
 % nu_p = Par_PDF.nu_p;
 
-func = D_KL_tmp*nu_p*MaxVarCons/D_KL_bar_u;
+func = D_KL_tmp*MaxVarCons/D_KL_bar_u;
 
 func(func <= Variation_thres_eps) = Variation_thres_eps;
-func(func >= nu_p*MaxVarCons) = nu_p*MaxVarCons;
+func(func >= MaxVarCons) = MaxVarCons;
 
 %% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%% CHARTS xd %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -523,11 +523,11 @@ set(findall(fig25h, "-property", "FontSize"), "FontSize", 20)
 fig26h = figure(26);
 plot(D_KL_tmp, func, "LineWidth", 2)
 yline(Par_PDF.Thres_Variation, "-", ...
-    "Variation threshold for finding a defect",...
+    "Threshold for finding a defect",...
     "LineWidth", 2)
 xline(D_KL_bar_u, "-r", "$\bar{D}_{KL}$ = " + D_KL_bar_u, ...
      "LineWidth", 2, "LabelVerticalAlignment","middle")
-title("Minimum variation constraint as a function of $KL$ divergence")
+title("Constraint as a function of $KL$ divergence")
 xlabel("Information [nat]")
 ylabel("Distance [m]")
 xtickformat('%.1f')

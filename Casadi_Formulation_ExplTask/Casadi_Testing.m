@@ -147,6 +147,7 @@ for i = 1:n_iter
     % Current coefficients
     phi_k_act = phi_k_reg;
 
+    % Ergodic trajectory solution
     [Z, U] = Erg_traj_ipopt(z_act, phi_k_act);
     Z = full(Z)';
     U = full(U)';

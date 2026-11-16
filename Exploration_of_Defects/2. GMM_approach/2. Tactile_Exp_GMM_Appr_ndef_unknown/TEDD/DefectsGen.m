@@ -5,14 +5,14 @@ function [Mu, Sigma, r_elips_Phi] = DefectsGen(n_def, L_i_l, L_i_u)
 % L_i_l: (1 x 2) Lower limits in search space [L_1_l, L_2_l]
 % L_i_u: (1 x 2) Upper limits in search space [L_1_u, L_2_u]
 % OUTPUTS
-% Mu: (n_def x 2) Bidimensional means, each row represents a defect center
-% Sigma: (2 x 2 x n_def) Defect Shape Covariance matrixes
+% Mu: (n_def x 2) Bi-dimensional means, each row represents a defect center
+% Sigma: (2 x 2 x n_def) Defect Shape Covariance matrices
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 n = 2; % Dimension of Search Space
 
 
-% Generic covariances register (3 defect shapes)
+% Generic Covariances register (3 defect shapes)
 Var_def = 0.0005/3;
 
 Gen_Cov = zeros(n,n,3);
@@ -26,7 +26,7 @@ Gen_Cov(:,:,3) = [Var_def, 0;
 idx_gencov = (1:size(Gen_Cov,3))'; 
 idx_gencov = repmat(idx_gencov, 5*size(Gen_Cov,3), 1);
 
-% Defect covariances
+% Defect Covariances
 Sigma = zeros(n,n,n_def);
 for i = 1:n_def
     Sigma(:,:,i) = Gen_Cov(:,:,idx_gencov(i));
@@ -67,7 +67,7 @@ while(Verify_Mu_dist)
     % Calculate the pairwise distances between the means
     Mu_dist = pdist(Mu);
     
-    % Distance beetween Mu's should be greater than 3 times the largest
+    % Distance between Mu's should be greater than 3 times the largest
     % ellipse axes to ensure that defects doesn't overlap
     Verify_Mu_dist = any(Mu_dist < 3*r_elips_sorted(end));
 
