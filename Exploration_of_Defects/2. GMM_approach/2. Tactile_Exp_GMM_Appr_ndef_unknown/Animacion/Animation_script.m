@@ -3,8 +3,7 @@ clear
 clc
 
 %% Load data
-% 10 -- good results
-% 86 -- Not so good
+
 load("Results/output_30.mat");
 
 %% Preliminary computations %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

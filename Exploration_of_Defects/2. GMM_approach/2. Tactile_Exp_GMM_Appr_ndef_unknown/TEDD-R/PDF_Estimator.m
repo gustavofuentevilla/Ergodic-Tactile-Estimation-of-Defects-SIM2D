@@ -6,6 +6,7 @@ dx_2 = Par_PDF.dx_2;
 D_max = Par_PDF.D_max;
 thres_meas = Par_PDF.thres_meas;
 iteration = Par_PDF.iteration;
+NoDataIterCounter = Par_PDF.NoDataIterCounter;
 
 % Feedbacks
 Prev_Data = Par_PDF.Prev_Data;

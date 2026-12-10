@@ -1,15 +1,15 @@
 %% Charts
-
-close all
-clearvars -except Erg_traj_ipopt
-clc
-
-load("Results/output_25.mat")
-
-% To publish: output_21 | 22 | 25
-
-% To measure the close defects distance 
-% max(pdist2(def_plot{2}, def_plot{4}),[],"all")
+%
+% close all
+% clearvars -except Erg_traj_ipopt
+% clc
+% 
+% load("Results/output_25.mat")
+% 
+% % To publish: output_21 | 22 | 25
+% 
+% % To measure the close defects distance 
+% % max(pdist2(def_plot{2}, def_plot{4}),[],"all")
 
 %% Ergodic metric and empirical distribution reconstruction
 
@@ -163,7 +163,7 @@ nexttile
 plot(t_total, u_total, 'LineWidth', 2) 
 title("Control actions")
 xlabel('Time [s]')
-ylabel('Force [N]')
+ylabel('Acceleration [m/s$^2$]')
 legend('$u_1$', '$u_2$')
 grid on
 

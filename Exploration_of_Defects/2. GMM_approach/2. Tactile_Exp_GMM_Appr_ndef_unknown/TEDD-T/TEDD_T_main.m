@@ -168,7 +168,7 @@ Par_PDF.Prev_numComponents = [];
 %
 % Par_PDF.Prev_Mu_found = [0, 0];
 % Par_PDF.Prev_Sigma_found = [0, 0; 0, 0];
-NoDataIterCounter = 0;
+Par_PDF.NoDataIterCounter = 0;
 
 n_iter = n_iter_max;
 
@@ -248,9 +248,10 @@ for i = 1:n_iter_max
     T_PDF_i(i) = toc(t_pdf_init);
 
     % Update Iterations Counter when No data have been found
-    NoDataIterCounter = NoDataIterCounter + Estim_sol(i).flag_NoData;
+    Par_PDF.NoDataIterCounter = Par_PDF.NoDataIterCounter +...
+                                Estim_sol(i).flag_NoData;
 
-    if NoDataIterCounter == 2
+    if Par_PDF.NoDataIterCounter == 2
         n_iter = i;
         break;
     end
@@ -304,4 +305,8 @@ Mu_found = Estim_sol(n_iter).Mu_found;
 Sigma_found = Estim_sol(n_iter).Sigma_found;
 
 T_sim_toc = toc(T_sim_tic);
+
+%% Charts
+
+Charts
 

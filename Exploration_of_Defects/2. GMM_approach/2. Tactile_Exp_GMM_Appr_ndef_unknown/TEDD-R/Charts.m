@@ -1,15 +1,15 @@
 %% Charts
-
-close all
-clearvars -except Erg_traj_ipopt
-clc
-
-% Test:
-%       2: Same defect severities
-%       3: Different defect severities
-
-
-load("TEDD_Test/Test2/7Def/X0_1/output_2.mat")
+% 
+% close all
+% clearvars -except Erg_traj_ipopt
+% clc
+% 
+% % Test:
+% %       2: Same defect severities
+% %       3: Different defect severities
+% 
+% 
+% load("TEDD_Test/Test2/7Def/X0_1/output_2.mat")
 
 %% Ergodic metric and empirical distribution reconstruction
 
@@ -169,7 +169,7 @@ nexttile
 plot(t_total, u_total, 'LineWidth', 2)
 title("Control actions")
 xlabel('Time [s]')
-ylabel('Force [N]')
+ylabel('Acceleration [m/s$^2$]')
 legend('$u_1$', '$u_2$')
 grid on
 
